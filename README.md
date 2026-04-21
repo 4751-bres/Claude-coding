@@ -1,6 +1,6 @@
 # SENTINEL-BRIEF
 
-A web-based OSINT aggregator that collects open-source intelligence from flight tracking, news, and conflict databases, then generates a structured daily geopolitical briefing using the Claude API.
+A web-based OSINT aggregator that collects open-source intelligence from flight tracking, news, and conflict databases, then generates a structured daily geopolitical briefing using the Google Gemini API.
 
 ## Architecture
 
@@ -12,12 +12,12 @@ COLLECT  →  PROCESS  →  BRIEF
 |---------|--------------|
 | COLLECT | Pulls data from OpenSky, ISW, Politico EU RSS, Reuters RSS, and ACLED |
 | PROCESS | Normalises, deduplicates (MD5 hash), and tags each item with region, confidence, and priority |
-| BRIEF   | Sends tagged intel to Claude; receives a structured markdown brief |
+| BRIEF   | Sends tagged intel to Gemini; receives a structured markdown brief |
 
 ## Prerequisites
 
 - Python 3.11+
-- An [Anthropic API key](https://console.anthropic.com/)
+- A [Google Gemini API key](https://aistudio.google.com/app/apikey) (Google AI Studio, free tier available)
 - (Optional) An [ACLED API key](https://developer.acleddata.com/) for conflict data
 
 ## Local setup
@@ -32,7 +32,7 @@ pip install -r requirements.txt
 
 # 3. Configure environment
 cp .env.example .env
-# Edit .env — add your ANTHROPIC_API_KEY at minimum
+# Edit .env — add your GEMINI_API_KEY at minimum
 
 # 4. Start the server
 uvicorn main:app --host 0.0.0.0 --port 8000
@@ -45,7 +45,7 @@ open http://localhost:8000
 
 | Variable | Required | Description |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | **Yes** | Anthropic API key — app refuses to start without it |
+| `GEMINI_API_KEY` | **Yes** | Google Gemini API key — app refuses to start without it |
 | `ACLED_API_KEY` | No | ACLED data API key — ACLED source is skipped gracefully if absent |
 | `ACLED_EMAIL` | No | Email registered with ACLED (required alongside key) |
 
@@ -72,15 +72,14 @@ watchlist:
 Restart the server (or re-run the pipeline) for changes to take effect.
 The watchlist is hot-reloaded on each pipeline run — no server restart needed.
 
-## Changing the Claude model
+## Changing the Gemini model
 
-Edit `config.yaml`:
+The model is hardcoded as `gemini-2.5-pro` in `sentinel/brief/prompt.py`.
+Edit the `model_name` argument in `generate_brief()` to switch models
+(e.g. `gemini-1.5-pro`, `gemini-2.0-flash`).
 
-```yaml
-claude:
-  model: claude-sonnet-4-5   # change to any available Anthropic model
-  max_tokens: 2000
-```
+The `gemini:` block in `config.yaml` documents the current selection but is
+not read at runtime.
 
 ## API endpoints
 
@@ -120,7 +119,7 @@ sentinel/
     dedupe.py      — MD5-hash deduplication
     tagger.py      — Region / confidence / priority tagging
   brief/
-    prompt.py      — Claude API call with prompt caching
+    prompt.py      — Gemini API call
 config.py          — YAML + env loader
 main.py            — FastAPI app
 frontend/

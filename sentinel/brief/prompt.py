@@ -1,8 +1,9 @@
-"""Claude API briefing generator with prompt caching on the system prompt."""
+"""Gemini API briefing generator."""
 
+import asyncio
 import logging
 
-import anthropic
+import google.generativeai as genai
 
 log = logging.getLogger(__name__)
 
@@ -41,35 +42,18 @@ def _format_items(items: list) -> str:
 
 
 async def generate_brief(items: list, api_key: str, config: dict) -> str:
-    """Call Claude and return a markdown briefing string."""
-    client = anthropic.AsyncAnthropic(api_key=api_key)
-
-    model = config.get("claude", {}).get("model", "claude-sonnet-4-5")
-    max_tokens = int(config.get("claude", {}).get("max_tokens", 2000))
+    """Call Gemini and return a markdown briefing string."""
+    genai.configure(api_key=api_key)
+    model = genai.GenerativeModel(
+        model_name="gemini-2.5-pro",
+        system_instruction=SYSTEM_PROMPT,
+    )
 
     user_content = _format_items(items)
     if not user_content:
         user_content = "No intelligence items collected in the past 24 hours."
 
-    log.info("Calling Claude model=%s with %d items", model, len(items))
-
-    response = await client.messages.create(
-        model=model,
-        max_tokens=max_tokens,
-        system=[
-            {
-                "type": "text",
-                "text": SYSTEM_PROMPT,
-                "cache_control": {"type": "ephemeral"},
-            }
-        ],
-        messages=[{"role": "user", "content": user_content}],
-    )
-
-    text = response.content[0].text
-    log.info(
-        "Brief generated — input tokens: %d, output tokens: %d",
-        response.usage.input_tokens,
-        response.usage.output_tokens,
-    )
-    return text
+    log.info("Calling Gemini gemini-2.5-pro with %d items", len(items))
+    response = await asyncio.to_thread(model.generate_content, user_content)
+    log.info("Brief generated")
+    return response.text

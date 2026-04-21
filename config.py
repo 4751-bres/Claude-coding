@@ -25,10 +25,10 @@ def reload_config() -> dict:
 
 
 def validate_env() -> str:
-    key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError(
-            "ANTHROPIC_API_KEY environment variable is required but not set.\n"
-            "Copy .env.example to .env and add your Anthropic API key."
+            "GEMINI_API_KEY environment variable is required but not set.\n"
+            "Copy .env.example to .env and add your Google Gemini API key."
         )
     return key

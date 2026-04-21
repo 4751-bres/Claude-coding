@@ -206,7 +206,7 @@ async def _run_pipeline(queue: asyncio.Queue) -> None:
         try:
             markdown = await generate_brief(tagged, api_key, config)
         except Exception as exc:
-            log.warning("Claude API attempt 1 failed: %s — retrying in 10s", exc)
+            log.warning("Gemini API attempt 1 failed: %s — retrying in 10s", exc)
             await asyncio.sleep(10)
             try:
                 markdown = await generate_brief(tagged, api_key, config)
@@ -225,7 +225,7 @@ async def _run_pipeline(queue: asyncio.Queue) -> None:
             )
             await emit({
                 "stage": "error",
-                "message": f"Claude API failed after retry: {brief_error}",
+                "message": f"Gemini API failed after retry: {brief_error}",
             })
             return
 
