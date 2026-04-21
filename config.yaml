@@ -1,0 +1,76 @@
+watchlist:
+  - Epic Fury
+  - Operation Epic Fury
+  - Kogălniceanu
+  - SAMP/T
+  - Shahed
+  - B-21
+  - KC-135
+  - AWACS
+  - naval blockade
+  - Iran nuclear
+  - Fordow
+  - Natanz
+  - Black Sea
+  - Danube
+  - NATO Article 5
+  - SAFE fund
+  - Romanian airspace
+  - MK airbase
+  - ceasefire
+  - war powers
+  - Hormuz
+
+regions:
+  black_sea:
+    lat_min: 43
+    lat_max: 47
+    lon_min: 28
+    lon_max: 36
+  eastern_med:
+    lat_min: 33
+    lat_max: 37
+    lon_min: 28
+    lon_max: 36
+  romania:
+    lat_min: 43
+    lat_max: 48
+    lon_min: 20
+    lon_max: 30
+  iran_gulf:
+    lat_min: 24
+    lat_max: 32
+    lon_min: 48
+    lon_max: 60
+
+sources:
+  opensky: true
+  isw: true
+  politico_rss: true
+  reuters_rss: true
+  acled: true
+
+flight_callsigns:
+  - FORTE
+  - JAKE
+  - REDEYE
+  - AWACS
+  - LUIGI
+  - RRR
+  - UAVGH
+
+flight_icao_types:
+  - E3CF
+  - E3TF
+  - RC135
+  - KC135
+  - B52
+  - P8
+  - RQ4G
+
+claude:
+  model: claude-sonnet-4-5
+  max_tokens: 2000
+
+output_dir: briefings/
+max_age_hours: 24

@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0f14" />
+  <title>SENTINEL-BRIEF</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    /* ── Reset & Tokens ────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0a0f14;
+      --bg2:        #0d1520;
+      --bg3:        #162030;
+      --green:      #00ff88;
+      --green-dim:  #00cc66;
+      --green-dark: #004422;
+      --text:       #c8d8e8;
+      --text-dim:   #5a7888;
+      --red:        #ff4455;
+      --yellow:     #ffcc00;
+      --border:     #1a3040;
+      --border-hi:  #1e4860;
+      --radius:     3px;
+      --mono:       'Courier New', 'Lucida Console', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--mono);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    /* ── Scanline overlay ──────────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.05) 2px,
+        rgba(0,0,0,0.05) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────────── */
+    header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--green);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo-title {
+      color: var(--green);
+      font-size: 1rem;
+      font-weight: bold;
+      letter-spacing: 0.2em;
+      text-shadow: 0 0 12px rgba(0,255,136,0.4);
+    }
+
+    .logo-sub {
+      color: var(--text-dim);
+      font-size: 0.6rem;
+      letter-spacing: 0.12em;
+      margin-top: 2px;
+    }
+
+    .header-right {
+      text-align: right;
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      letter-spacing: 0.05em;
+    }
+
+    .header-right .label { color: var(--green-dim); }
+
+    /* ── Main layout ───────────────────────────────────────────────────── */
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ── Source status bar ─────────────────────────────────────────────── */
+    .status-bar {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      align-items: center;
+    }
+
+    .status-bar-label {
+      font-size: 0.58rem;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+      width: 100%;
+    }
+
+    .src-dot {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.62rem;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .dot.ok     { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.error  { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    .dot.loading { background: var(--yellow); animation: blink 0.9s ease-in-out infinite; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.25; }
+    }
+
+    /* ── Run button ────────────────────────────────────────────────────── */
+    #runBtn {
+      width: 100%;
+      padding: 14px;
+      background: transparent;
+      border: 2px solid var(--green);
+      border-radius: var(--radius);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      font-weight: bold;
+      letter-spacing: 0.25em;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    #runBtn:hover:not(:disabled) {
+      background: var(--green);
+      color: var(--bg);
+      box-shadow: 0 0 20px rgba(0,255,136,0.3);
+    }
+
+    #runBtn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Log panel ─────────────────────────────────────────────────────── */
+    #logPanel {
+      display: none;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: 0.68rem;
+    }
+
+    .log-line { padding: 1px 0; color: var(--text-dim); white-space: pre-wrap; word-break: break-word; }
+    .log-line.ok    { color: var(--green-dim); }
+    .log-line.err   { color: var(--red); }
+    .log-line.info  { color: var(--yellow); }
+
+    /* ── Briefing panel ────────────────────────────────────────────────── */
+    .panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .panel-header {
+      font-size: 0.62rem;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .panel-header .label { color: var(--green); }
+
+    .no-brief {
+      color: var(--text-dim);
+      font-size: 0.72rem;
+      text-align: center;
+      padding: 32px 0;
+    }
+
+    /* ── Markdown rendering ────────────────────────────────────────────── */
+    #briefContent h1 { font-size: 0.9rem; color: var(--green); margin: 0 0 10px; }
+    #briefContent h2 {
+      font-size: 0.8rem;
+      color: var(--green);
+      margin: 16px 0 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      letter-spacing: 0.1em;
+    }
+    #briefContent h3 { font-size: 0.75rem; color: var(--green-dim); margin: 10px 0 4px; }
+    #briefContent p  { font-size: 0.73rem; line-height: 1.65; margin: 0 0 8px; }
+    #briefContent strong { color: var(--green); }
+    #briefContent em { color: var(--yellow); font-style: normal; }
+    #briefContent ul, #briefContent ol {
+      font-size: 0.73rem;
+      padding-left: 18px;
+      margin: 0 0 8px;
+    }
+    #briefContent li { line-height: 1.65; margin-bottom: 3px; }
+    #briefContent hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 12px 0;
+    }
+    #briefContent blockquote {
+      border-left: 2px solid var(--green-dim);
+      padding-left: 10px;
+      color: var(--text-dim);
+      font-size: 0.7rem;
+      margin: 8px 0;
+    }
+    #briefContent code {
+      background: var(--bg3);
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-size: 0.68rem;
+    }
+
+    /* ── Archive section ───────────────────────────────────────────────── */
+    .archive-toggle {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+      user-select: none;
+      transition: border-color 0.15s;
+    }
+
+    .archive-toggle:hover { border-color: var(--green-dim); }
+    .archive-toggle .arrow { color: var(--green-dim); font-size: 0.7rem; }
+
+    #archiveList {
+      display: none;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+
+    .archive-item {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.1s;
+    }
+
+    .archive-item:last-child { border-bottom: none; }
+    .archive-item:hover { background: var(--bg3); color: var(--text); }
+    .archive-item.active { color: var(--green); }
+    .archive-item .count { font-size: 0.6rem; color: var(--text-dim); white-space: nowrap; }
+
+    /* ── Utility ───────────────────────────────────────────────────────── */
+    .tag {
+      display: inline-block;
+      background: var(--green-dark);
+      color: var(--green);
+      font-size: 0.58rem;
+      padding: 1px 5px;
+      border-radius: 2px;
+      letter-spacing: 0.05em;
+    }
+
+    @media (min-width: 600px) {
+      body { font-size: 15px; }
+      main { padding: 18px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo-title">◈ SENTINEL-BRIEF</div>
+    <div class="logo-sub">OPEN-SOURCE INTELLIGENCE AGGREGATOR</div>
+  </div>
+  <div class="header-right">
+    <div><span class="label">LAST RUN</span></div>
+    <div id="lastRunDisplay">—</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Source status -->
+  <div class="status-bar">
+    <div class="status-bar-label">SOURCE STATUS</div>
+    <div class="src-dot"><div class="dot" id="dot-flights"></div>FLIGHTS</div>
+    <div class="src-dot"><div class="dot" id="dot-isw"></div>ISW</div>
+    <div class="src-dot"><div class="dot" id="dot-politico"></div>POLITICO</div>
+    <div class="src-dot"><div class="dot" id="dot-reuters"></div>REUTERS</div>
+    <div class="src-dot"><div class="dot" id="dot-acled"></div>ACLED</div>
+  </div>
+
+  <!-- Run button -->
+  <button id="runBtn" onclick="runPipeline()">▶ RUN BRIEF</button>
+
+  <!-- Live log -->
+  <div id="logPanel"></div>
+
+  <!-- Current briefing -->
+  <div class="panel" id="briefingPanel">
+    <div class="panel-header">
+      <span class="label">INTELLIGENCE BRIEF</span>
+      <span id="briefMeta">—</span>
+    </div>
+    <div id="briefContent">
+      <div class="no-brief">No briefing loaded. Press RUN BRIEF to generate.</div>
+    </div>
+  </div>
+
+  <!-- Archive -->
+  <div>
+    <div class="archive-toggle" onclick="toggleArchive()">
+      <span>▸ BRIEFINGS ARCHIVE</span>
+      <span id="archiveCount" class="tag">0</span>
+    </div>
+    <div id="archiveList"></div>
+  </div>
+
+</main>
+
+<script>
+  /* ── Globals ──────────────────────────────────────────────────────────── */
+  let currentBriefId = null;
+
+  /* ── Marked config ────────────────────────────────────────────────────── */
+  marked.setOptions({ breaks: true, gfm: true });
+
+  /* ── Init ─────────────────────────────────────────────────────────────── */
+  async function init() {
+    await Promise.all([fetchStatus(), fetchLatestBrief(), fetchArchive()]);
+  }
+
+  /* ── Source status ────────────────────────────────────────────────────── */
+  async function fetchStatus() {
+    try {
+      const res = await fetch('/api/status');
+      if (!res.ok) return;
+      const status = await res.json();
+      for (const [src, info] of Object.entries(status)) {
+        setDot(src, info.ok === null ? 'none' : info.ok ? 'ok' : 'error');
+      }
+    } catch (_) {}
+  }
+
+  function setDot(src, state) {
+    const dot = document.getElementById('dot-' + src);
+    if (!dot) return;
+    dot.className = 'dot' + (state !== 'none' ? ' ' + state : '');
+  }
+
+  /* ── Load latest briefing ─────────────────────────────────────────────── */
+  async function fetchLatestBrief() {
+    try {
+      const res = await fetch('/api/brief/latest');
+      if (!res.ok) return;
+      const data = await res.json();
+      renderBrief(data);
+    } catch (_) {}
+  }
+
+  /* ── Render briefing ──────────────────────────────────────────────────── */
+  function renderBrief(data) {
+    currentBriefId = data.id;
+    const ts = data.timestamp
+      ? new Date(data.timestamp).toUTCString()
+      : '—';
+    document.getElementById('briefMeta').textContent =
+      `${data.id}  ·  ${data.item_count ?? '?'} items  ·  ${ts}`;
+    document.getElementById('lastRunDisplay').textContent = data.id || '—';
+    document.getElementById('briefContent').innerHTML =
+      marked.parse(data.markdown || '_No content._');
+
+    // Mark active archive item
+    document.querySelectorAll('.archive-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.id === data.id);
+    });
+  }
+
+  /* ── Archive ──────────────────────────────────────────────────────────── */
+  async function fetchArchive() {
+    try {
+      const res = await fetch('/api/briefs');
+      if (!res.ok) return;
+      const briefs = await res.json();
+      const list = document.getElementById('archiveList');
+      const count = document.getElementById('archiveCount');
+      count.textContent = briefs.length;
+      list.innerHTML = briefs.length === 0
+        ? '<div class="archive-item" style="cursor:default">No past briefings.</div>'
+        : briefs.map(b => `
+            <div class="archive-item${b.id === currentBriefId ? ' active' : ''}"
+                 data-id="${b.id}"
+                 onclick="loadBrief('${b.id}')">
+              <span>${b.id}</span>
+              <span class="count">${b.item_count} items</span>
+            </div>`).join('');
+    } catch (_) {}
+  }
+
+  function toggleArchive() {
+    const list = document.getElementById('archiveList');
+    const toggle = document.querySelector('.archive-toggle span:first-child');
+    const open = list.style.display === 'block';
+    list.style.display = open ? 'none' : 'block';
+    toggle.textContent = (open ? '▸' : '▾') + ' BRIEFINGS ARCHIVE';
+  }
+
+  async function loadBrief(id) {
+    try {
+      const res = await fetch(`/api/brief/${id}`);
+      if (!res.ok) { addLog(`Failed to load brief ${id}`, 'err'); return; }
+      renderBrief(await res.json());
+      document.getElementById('briefingPanel').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      addLog(`Error: ${e.message}`, 'err');
+    }
+  }
+
+  /* ── Pipeline ─────────────────────────────────────────────────────────── */
+  async function runPipeline() {
+    const btn = document.getElementById('runBtn');
+    const logPanel = document.getElementById('logPanel');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> RUNNING PIPELINE…';
+    logPanel.style.display = 'block';
+    logPanel.innerHTML = '';
+
+    // Set all dots to loading
+    for (const src of ['flights', 'isw', 'politico', 'reuters', 'acled']) {
+      setDot(src, 'loading');
+    }
+
+    try {
+      const res = await fetch('/api/run', { method: 'POST' });
+      if (res.status === 409) {
+        addLog('Pipeline already running — please wait.', 'err');
+        btn.disabled = false;
+        btn.innerHTML = '▶ RUN BRIEF';
+        return;
+      }
+      if (!res.ok) {
+        addLog(`Server error: ${res.status}`, 'err');
+        btn.disabled = false;
+        btn.innerHTML = '▶ RUN BRIEF';
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // keep incomplete line
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try { handleEvent(JSON.parse(line.slice(6))); } catch (_) {}
+          }
+        }
+      }
+
+    } catch (e) {
+      addLog(`Connection error: ${e.message}`, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '▶ RUN BRIEF';
+    }
+  }
+
+  function handleEvent(ev) {
+    switch (ev.stage) {
+      case 'collect': {
+        const src = ev.source;
+        if (ev.status === 'running') {
+          setDot(src === 'web' ? 'isw' : src, 'loading');
+          addLog(`[COLLECT] ${src.toUpperCase()}: fetching…`, 'info');
+        } else if (ev.status === 'ok') {
+          setDot(src, 'ok');
+          addLog(`[COLLECT] ${src.toUpperCase()}: ${ev.count} item(s)`, 'ok');
+        } else {
+          setDot(src, 'error');
+          addLog(`[COLLECT] ${src.toUpperCase()} ERROR: ${ev.error || 'unknown'}`, 'err');
+        }
+        break;
+      }
+      case 'process':
+        addLog(`[PROCESS] Deduplication complete — ${ev.total} unique items`, 'ok');
+        break;
+      case 'brief':
+        addLog('[BRIEF]   Sending to Claude API… (may take 10-20s)', 'info');
+        break;
+      case 'done':
+        addLog(`[DONE]    Brief saved: ${ev.brief_id}`, 'ok');
+        fetchLatestBrief();
+        fetchArchive();
+        break;
+      case 'error':
+        addLog(`[ERROR]   ${ev.message}`, 'err');
+        break;
+      default:
+        addLog(JSON.stringify(ev), '');
+    }
+  }
+
+  /* ── Log helpers ──────────────────────────────────────────────────────── */
+  function addLog(text, cls) {
+    const panel = document.getElementById('logPanel');
+    const line = document.createElement('div');
+    line.className = 'log-line' + (cls ? ' ' + cls : '');
+    const ts = new Date().toISOString().slice(11, 19);
+    line.textContent = `${ts}  ${text}`;
+    panel.appendChild(line);
+    panel.scrollTop = panel.scrollHeight;
+  }
+
+  /* ── Bootstrap ────────────────────────────────────────────────────────── */
+  init();
+</script>
+
+</body>
+</html>
