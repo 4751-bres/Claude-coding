@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0f14" />
+  <title>SENTINEL-BRIEF</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+  <style>
+    :root {
+      --bg:       #0a0f14;
+      --bg2:      #0d1520;
+      --bg3:      #111e2d;
+      --border:   #1a2a3a;
+      --accent:   #00ff88;
+      --accent2:  #00cc6a;
+      --text:     #c8d8e8;
+      --muted:    #5a7080;
+      --red:      #ff4455;
+      --yellow:   #ffaa00;
+      --mono:     'Courier New', 'Lucida Console', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* ── Header ── */
+    .hdr {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--accent);
+      padding: 12px 16px 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .hdr-logo {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 5px;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .hdr-sub {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .hdr-meta {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+    .hdr-meta span { color: var(--text); }
+
+    /* ── Page layout ── */
+    .page {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 14px 12px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ── Run button ── */
+    #runBtn {
+      width: 100%;
+      padding: 15px 20px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: background 0.15s, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    #runBtn:hover:not(:disabled) { background: var(--accent2); }
+    #runBtn:disabled {
+      background: #002a1a;
+      color: var(--accent2);
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+
+    /* ── Card shell ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+    }
+    .card-hdr {
+      padding: 8px 12px;
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-hdr-right { color: var(--text); font-size: 10px; letter-spacing: 1px; }
+
+    /* ── Source status ── */
+    .status-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 10px 12px;
+    }
+    .src {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-ok     { background: var(--accent);  box-shadow: 0 0 5px var(--accent); }
+    .dot-err    { background: var(--red);     box-shadow: 0 0 5px var(--red); }
+    .dot-warn   { background: var(--yellow); }
+    .dot-none   { background: #334; }
+
+    /* ── Log panel ── */
+    .log-panel { display: none; }
+    .log-panel.active { display: block; }
+    .log-body {
+      padding: 8px 12px;
+      max-height: 190px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .log-row { display: flex; gap: 8px; align-items: baseline; }
+    .log-t  { color: var(--muted); flex-shrink: 0; font-size: 10px; }
+    .log-m  { font-size: 11px; word-break: break-word; }
+    .c-ok   { color: var(--accent); }
+    .c-err  { color: var(--red); }
+    .c-dim  { color: var(--muted); }
+    .c-warn { color: var(--yellow); }
+
+    /* ── Brief panel ── */
+    .brief-body { padding: 16px; }
+    .brief-empty {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+
+    /* Markdown rendering */
+    .brief-body h1, .brief-body h2 {
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin: 18px 0 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brief-body h1:first-child, .brief-body h2:first-child { margin-top: 0; }
+    .brief-body h3 { color: #aaccdd; font-size: 12px; margin: 12px 0 4px; }
+    .brief-body p { margin: 6px 0; font-size: 12px; line-height: 1.65; }
+    .brief-body strong { color: #fff; }
+    .brief-body em { color: var(--yellow); font-style: normal; }
+    .brief-body ul, .brief-body ol { margin: 6px 0 6px 18px; }
+    .brief-body li { font-size: 12px; margin: 3px 0; }
+    .brief-body hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0;
+    }
+    .brief-body code {
+      background: var(--bg3);
+      color: var(--accent);
+      padding: 1px 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .brief-body blockquote {
+      border-left: 3px solid var(--accent);
+      margin: 8px 0;
+      padding: 4px 10px;
+      color: var(--muted);
+    }
+
+    /* ── Archive ── */
+    .arc-hdr {
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--muted);
+      transition: color 0.1s;
+    }
+    .arc-hdr:hover { color: var(--accent); }
+    .arc-body { display: none; border-top: 1px solid var(--border); }
+    .arc-body.open { display: block; }
+    .arc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 11px;
+      transition: background 0.1s, color 0.1s;
+      gap: 8px;
+    }
+    .arc-item:last-child { border-bottom: none; }
+    .arc-item:hover { background: var(--bg3); color: var(--accent); }
+    .arc-item-id { flex: 1; }
+    .arc-item-cnt { color: var(--muted); white-space: nowrap; }
+    .arc-empty {
+      padding: 12px;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border: 2px solid #002a1a;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── Blink ── */
+    @keyframes blink { 50% { opacity: 0; } }
+    .blink { animation: blink 1s step-start infinite; }
+
+    /* ── Responsive tweaks ── */
+    @media (min-width: 600px) {
+      .hdr { padding: 14px 24px 12px; }
+      .page { padding: 16px 24px 48px; gap: 14px; }
+      .hdr-logo { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════ HEADER -->
+<header class="hdr">
+  <div class="hdr-logo">▣ SENTINEL-BRIEF</div>
+  <div class="hdr-sub">OSINT AGGREGATOR // GEOPOLITICAL INTELLIGENCE</div>
+  <div class="hdr-meta" id="lastRunMeta">LAST RUN: <span>—</span></div>
+</header>
+
+<div class="page">
+
+  <!-- ── RUN BUTTON ── -->
+  <button id="runBtn" onclick="runPipeline()">▶ RUN BRIEF</button>
+
+  <!-- ── SOURCE STATUS ── -->
+  <div class="card" id="statusCard">
+    <div class="card-hdr">
+      <span>▸ SOURCE STATUS</span>
+      <span class="card-hdr-right" id="statusTime"></span>
+    </div>
+    <div class="status-grid" id="statusGrid">
+      <div class="src"><div class="dot dot-none"></div><span>Loading…</span></div>
+    </div>
+  </div>
+
+  <!-- ── PIPELINE LOG ── -->
+  <div class="card log-panel" id="logPanel">
+    <div class="card-hdr">
+      <span>▸ PIPELINE LOG</span>
+      <span class="card-hdr-right blink" id="logStatus">● LIVE</span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+  </div>
+
+  <!-- ── INTELLIGENCE BRIEF ── -->
+  <div class="card" id="briefCard">
+    <div class="card-hdr">
+      <span>▸ INTELLIGENCE BRIEF</span>
+      <span class="card-hdr-right" id="briefMeta">—</span>
+    </div>
+    <div id="briefBody">
+      <div class="brief-empty">NO BRIEF LOADED — PRESS RUN BRIEF TO GENERATE</div>
+    </div>
+  </div>
+
+  <!-- ── ARCHIVE ── -->
+  <div class="card" id="arcCard">
+    <div class="arc-hdr" onclick="toggleArchive()">
+      <span>▸ BRIEFING ARCHIVE</span>
+      <span id="arcChevron">▼</span>
+    </div>
+    <div class="arc-body" id="arcBody"></div>
+  </div>
+
+</div><!-- .page -->
+
+<script>
+'use strict';
+
+/* ─── marked.js config ─── */
+marked.setOptions({ breaks: true, gfm: true });
+
+/* ─── state ─── */
+let _running = false;
+let _arcOpen = false;
+
+/* ─── boot ─── */
+async function init() {
+  await Promise.all([loadLatestBrief(), loadStatus(), loadArchive()]);
+}
+
+/* ─── status ─── */
+async function loadStatus() {
+  try {
+    const res = await fetch('/api/status');
+    if (!res.ok) return;
+    renderStatus(await res.json());
+  } catch (_) {}
+}
+
+function renderStatus(sources) {
+  const grid = document.getElementById('statusGrid');
+  grid.innerHTML = '';
+  for (const s of sources) {
+    const dotCls =
+      s.ok === true  ? 'dot-ok'  :
+      s.ok === false ? 'dot-err' :
+      s.ok === null  ? 'dot-none': 'dot-warn';
+    const cnt = s.item_count > 0 ? ` <span style="color:var(--muted)">(${s.item_count})</span>` : '';
+    const el = document.createElement('div');
+    el.className = 'src';
+    el.innerHTML = `<div class="dot ${dotCls}"></div><span>${esc(s.name)}${cnt}</span>`;
+    grid.appendChild(el);
+  }
+  const t = document.getElementById('statusTime');
+  t.textContent = new Date().toUTCString().slice(17, 25) + ' UTC';
+}
+
+/* ─── brief ─── */
+async function loadLatestBrief() {
+  try {
+    const res = await fetch('/api/brief/latest');
+    if (res.status === 404) return;
+    if (!res.ok) return;
+    renderBrief(await res.json());
+  } catch (_) {}
+}
+
+function renderBrief(data) {
+  const body = document.getElementById('briefBody');
+  const meta = document.getElementById('briefMeta');
+  const lastRun = document.getElementById('lastRunMeta');
+
+  const ts = new Date(data.timestamp);
+  const utcStr = ts.toUTCString().replace('GMT', 'UTC');
+
+  meta.textContent = `${data.id}  //  ${data.item_count} items`;
+  lastRun.innerHTML = `LAST RUN: <span>${utcStr}</span>`;
+
+  const div = document.createElement('div');
+  div.className = 'brief-body';
+  div.innerHTML = marked.parse(data.markdown || '*No content available.*');
+  body.innerHTML = '';
+  body.appendChild(div);
+}
+
+/* ─── archive ─── */
+async function loadArchive() {
+  try {
+    const res = await fetch('/api/briefs');
+    if (!res.ok) return;
+    renderArchive(await res.json());
+  } catch (_) {}
+}
+
+function renderArchive(briefs) {
+  const body = document.getElementById('arcBody');
+  body.innerHTML = '';
+  if (!briefs || briefs.length === 0) {
+    body.innerHTML = '<div class="arc-empty">No archived briefs yet</div>';
+    return;
+  }
+  for (const b of briefs) {
+    const el = document.createElement('div');
+    el.className = 'arc-item';
+    el.innerHTML =
+      `<span class="arc-item-id">${esc(b.id)}</span>` +
+      `<span class="arc-item-cnt">${b.item_count} items</span>`;
+    el.onclick = () => loadBriefById(b.id);
+    body.appendChild(el);
+  }
+}
+
+async function loadBriefById(id) {
+  try {
+    const res = await fetch(`/api/brief/${encodeURIComponent(id)}`);
+    if (!res.ok) return;
+    renderBrief(await res.json());
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (_) {}
+}
+
+function toggleArchive() {
+  _arcOpen = !_arcOpen;
+  document.getElementById('arcBody').classList.toggle('open', _arcOpen);
+  document.getElementById('arcChevron').textContent = _arcOpen ? '▲' : '▼';
+}
+
+/* ─── pipeline ─── */
+async function runPipeline() {
+  if (_running) return;
+  _running = true;
+
+  const btn = document.getElementById('runBtn');
+  const logPanel = document.getElementById('logPanel');
+  const logBody = document.getElementById('logBody');
+  const logStatus = document.getElementById('logStatus');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>RUNNING PIPELINE…';
+  logPanel.classList.add('active');
+  logBody.innerHTML = '';
+  logStatus.textContent = '● LIVE';
+
+  addLog('Pipeline initiated', 'ok');
+
+  try {
+    const res = await fetch('/api/run', { method: 'POST' });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try { handleEvent(JSON.parse(line.slice(6))); } catch (_) {}
+        }
+      }
+    }
+  } catch (e) {
+    addLog(`Connection error: ${e.message}`, 'err');
+  } finally {
+    _running = false;
+    btn.disabled = false;
+    btn.innerHTML = '▶ RUN BRIEF';
+    logStatus.textContent = '● DONE';
+    logStatus.classList.remove('blink');
+    await Promise.all([loadLatestBrief(), loadStatus(), loadArchive()]);
+  }
+}
+
+function handleEvent(ev) {
+  const { stage, source, status, count, total, brief_id, error } = ev;
+
+  if (stage === 'collect') {
+    const src = (source || 'SOURCE').toUpperCase();
+    if (status === 'ok')
+      addLog(`[COLLECT] ${src} — ${count} item${count !== 1 ? 's' : ''}`, 'ok');
+    else if (status === 'skipped')
+      addLog(`[COLLECT] ${src} — skipped (no API key configured)`, 'dim');
+    else
+      addLog(`[COLLECT] ${src} — error: ${error || 'unknown'}`, 'err');
+
+  } else if (stage === 'process') {
+    addLog(`[PROCESS] Deduplication complete — ${total} unique items`, 'ok');
+
+  } else if (stage === 'brief') {
+    if (status === 'generating')
+      addLog('[BRIEF] Generating intelligence brief via Claude API…', 'warn');
+    else if (status === 'retrying')
+      addLog(`[BRIEF] API error, retrying in 10s — ${error || ''}`, 'err');
+
+  } else if (stage === 'done') {
+    addLog(`[DONE] Brief saved: ${brief_id}`, 'ok');
+
+  } else if (stage === 'error') {
+    addLog(`[ERROR] ${error}`, 'err');
+  }
+}
+
+function addLog(msg, cls = '') {
+  const body = document.getElementById('logBody');
+  const t = new Date().toTimeString().slice(0, 8);
+  const row = document.createElement('div');
+  row.className = 'log-row';
+  row.innerHTML =
+    `<span class="log-t">${t}</span>` +
+    `<span class="log-m c-${cls}">${esc(msg)}</span>`;
+  body.appendChild(row);
+  body.scrollTop = body.scrollHeight;
+}
+
+/* ─── util ─── */
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ─── init ─── */
+init();
+</script>
+</body>
+</html>
